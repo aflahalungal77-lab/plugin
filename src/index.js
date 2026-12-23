@@ -165,14 +165,16 @@ async function handle(request, env) {
       return error("commandId and deviceId are required");
     }
     const command = await env.DB.prepare(
-      "SELECT id FROM commands WHERE id=? AND device_id=?"
+      "SELECT id, status FROM commands WHERE id=? AND device_id=?"
     ).bind(body.commandId, body.deviceId).first();
     if (!command) return error("Command not found", 404);
+    if (command.status !== "processing") return error("Command is not awaiting a result", 409);
     const status = body.success === false ? "failed" : "completed";
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "UPDATE commands SET status=?, result_json=?, completed_at=? WHERE id=?"
-    ).bind(status, JSON.stringify(body.result ?? null), now, body.commandId).run();
+    const update = await env.DB.prepare(
+      "UPDATE commands SET status=?, result_json=?, completed_at=? WHERE id=? AND device_id=? AND status='processing'"
+    ).bind(status, JSON.stringify(body.result ?? null), now, body.commandId, body.deviceId).run();
+    if (!update.meta.changes) return error("Command result was already submitted", 409);
     await env.DB.prepare(
       "UPDATE devices SET status='online', last_seen=? WHERE id=?"
     ).bind(now, body.deviceId).run();
