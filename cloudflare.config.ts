@@ -13,6 +13,10 @@ export default defineConfig({
       }),
       API_KEY: bindings.secret(),
     },
+    assets: {
+      notFoundHandling: "single-page-application",
+      runWorkerFirst: ["/api/*"],
+    },
     observability: {
       enabled: true,
       logs: { enabled: true },
