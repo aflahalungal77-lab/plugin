@@ -1,0 +1,16 @@
+{
+  "name": "universal-ai-file-manager",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
+    "check": "cf workers types && vp check"
+  },
+  "devDependencies": {
+    "cf": "^1.3.0",
+    "typescript": "^7.0.2",
+    "vite-plus": "1.10.0"
+  }
+}
