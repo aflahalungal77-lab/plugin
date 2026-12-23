@@ -148,6 +148,31 @@ class SafeFileSystem:
         source.rename(target)
         return {"oldPath": str(source), "newPath": str(target), "renamed": True}
 
+    def get_file_size(self, value: str) -> dict:
+        path = self.resolve(value, must_exist=True)
+        if not path.is_file() or path.is_symlink():
+            raise FileOperationError("Path is not a regular file")
+        return {"path": str(path), "size": path.stat().st_size, "unit": "bytes"}
+
+    def get_directory_size(self, value: str) -> dict:
+        folder = self.resolve(value, must_exist=True)
+        if not folder.is_dir() or folder.is_symlink():
+            raise FileOperationError("Path is not a regular directory")
+        total = 0
+        for current, dirs, files in os.walk(folder, followlinks=False):
+            dirs[:] = [name for name in dirs if not (Path(current) / name).is_symlink()]
+            for name in files:
+                item = Path(current) / name
+                try:
+                    if not item.is_symlink() and item.is_file():
+                        total += item.stat().st_size
+                except OSError:
+                    continue
+        return {"path": str(folder), "size": total, "unit": "bytes"}
+
+    def move(self, old_value: str, new_value: str, *, expected_dir: bool) -> dict:
+        return self.rename(old_value, new_value, expected_dir=expected_dir)
+
     def compress_zip(self, values: list[str], destination: str) -> dict:
         if not isinstance(values, list) or not values:
             raise FileOperationError("At least one source path is required")
