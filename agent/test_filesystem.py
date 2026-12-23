@@ -39,6 +39,21 @@ class SafeFileSystemTests(unittest.TestCase):
         with self.assertRaises(FileOperationError):
             self.fs.rename("a.txt", "b.txt", expected_dir=False)
 
+    def test_file_and_directory_sizes(self):
+        self.fs.create_file("size.txt", "12345")
+        self.fs.create_folder("folder")
+        self.fs.create_file("folder/inner.txt", "123")
+        self.assertEqual(self.fs.get_file_size("size.txt")["size"], 5)
+        self.assertEqual(self.fs.get_directory_size("folder")["size"], 3)
+
+    def test_move_file_and_folder(self):
+        self.fs.create_file("before.txt", "move me")
+        self.fs.move("before.txt", "after.txt", expected_dir=False)
+        self.assertEqual(self.fs.read_file("after.txt")["content"], "move me")
+        self.fs.create_folder("old-folder")
+        self.fs.move("old-folder", "new-folder", expected_dir=True)
+        self.assertTrue((self.root / "new-folder").is_dir())
+
     def test_zip_traversal_rejected(self):
         archive = self.root / "bad.zip"
         with zipfile.ZipFile(archive, "w") as zf:
