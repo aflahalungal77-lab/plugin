@@ -73,6 +73,14 @@ def execute(fs: SafeFileSystem, action: str, payload: dict) -> dict:
         return fs.rename(payload["path"], payload["newPath"], expected_dir=False)
     if action == "rename_folder":
         return fs.rename(payload["path"], payload["newPath"], expected_dir=True)
+    if action == "get_file_size":
+        return fs.get_file_size(payload["path"])
+    if action == "get_directory_size":
+        return fs.get_directory_size(payload["path"])
+    if action == "move_file":
+        return fs.move(payload["path"], payload["newPath"], expected_dir=False)
+    if action == "move_folder":
+        return fs.move(payload["path"], payload["newPath"], expected_dir=True)
     if action == "compress_zip":
         return fs.compress_zip(payload["paths"], payload["destination"])
     if action == "extract_zip":
