@@ -143,14 +143,11 @@ async function handle(request, env) {
     if (!validDeviceId(deviceId)) return error("Valid device_id is required");
     const device = await env.DB.prepare("SELECT id FROM devices WHERE id=?").bind(deviceId).first();
     if (!device) return error("Device not found", 404);
-    const rows = await env.DB.prepare(
-      "SELECT id, action, payload_json, created_at FROM commands WHERE device_id=? AND status='queued' ORDER BY created_at ASC LIMIT 20"
-    ).bind(deviceId).all();
-    const commands = rows.results || [];
-    for (const item of commands) {
-      await env.DB.prepare("UPDATE commands SET status='processing', started_at=? WHERE id=? AND status='queued'")
-        .bind(new Date().toISOString(), item.id).run();
-    }
+    // Claim a batch atomically so two concurrent polls cannot execute the same command.
+    const claimed = await env.DB.prepare(
+      "UPDATE commands SET status='processing', started_at=? WHERE id IN (SELECT id FROM commands WHERE device_id=? AND status='queued' ORDER BY created_at ASC LIMIT 20) AND status='queued' RETURNING id, action, payload_json, created_at"
+    ).bind(new Date().toISOString(), deviceId).all();
+    const commands = claimed.results || [];
     return json({
       success: true,
       commands: commands.map(item => ({
