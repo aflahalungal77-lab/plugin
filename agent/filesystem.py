@@ -35,6 +35,12 @@ class SafeFileSystem:
         candidates = [raw] if raw.is_absolute() else [root / raw for root in self.roots]
         for candidate in candidates:
             try:
+                absolute = candidate.absolute()
+                current = Path(absolute.anchor)
+                for part in absolute.parts[1:]:
+                    current = current / part
+                    if current.is_symlink():
+                        raise FileOperationError("Symbolic links are not allowed")
                 resolved = candidate.resolve(strict=must_exist)
                 for root in self.roots:
                     if resolved == root or root in resolved.parents:
@@ -88,7 +94,11 @@ class SafeFileSystem:
         if path.exists():
             raise FileOperationError("Target already exists; refusing to overwrite")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        try:
+            with path.open("x", encoding="utf-8") as handle:
+                handle.write(content)
+        except FileExistsError as exc:
+            raise FileOperationError("Target already exists; refusing to overwrite") from exc
         return {"path": str(path), "created": True, "size": path.stat().st_size}
 
     def edit_file(self, value: str, content: str) -> dict:
@@ -145,6 +155,9 @@ class SafeFileSystem:
         target = self.resolve(destination)
         if target.exists():
             raise FileOperationError("Archive destination already exists")
+        for source in sources:
+            if source.is_dir() and (target == source or source in target.parents):
+                raise FileOperationError("Archive destination cannot be inside a source folder")
         target.parent.mkdir(parents=True, exist_ok=True)
         count = 0
         with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -165,14 +178,18 @@ class SafeFileSystem:
         target = self.resolve(destination)
         if not archive_path.is_file() or not zipfile.is_zipfile(archive_path):
             raise FileOperationError("Source is not a valid ZIP archive")
-        if target.exists() and any(target.iterdir()) if target.is_dir() else target.exists():
-            raise FileOperationError("Extraction destination must not already contain files")
+        if target.exists() and (not target.is_dir() or any(target.iterdir())):
+            raise FileOperationError("Extraction destination must be a new or empty folder")
         target.mkdir(parents=True, exist_ok=True)
         extracted = 0
         with zipfile.ZipFile(archive_path) as archive:
             members = archive.infolist()
             if len(members) > MAX_ARCHIVE_FILES:
                 raise FileOperationError("Archive contains too many entries")
+            total_uncompressed = sum(member.file_size for member in members)
+            if total_uncompressed > 100 * 1024 * 1024:
+                raise FileOperationError("Archive expands beyond the 100 MB safety limit")
+            seen = set()
             for member in members:
                 name = member.filename.replace("\\", "/")
                 pure = PurePosixPath(name)
@@ -184,6 +201,9 @@ class SafeFileSystem:
                 output = (target / Path(*pure.parts)).resolve()
                 if target.resolve() not in (output, *output.parents):
                     raise FileOperationError("Archive entry escapes extraction destination")
+                if output in seen:
+                    raise FileOperationError("Archive contains duplicate destination paths")
+                seen.add(output)
             for member in members:
                 output = target / Path(*PurePosixPath(member.filename.replace("\\", "/")).parts)
                 if member.is_dir():
