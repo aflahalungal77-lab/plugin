@@ -3,15 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
-    "build": "cf build",
+    "dev": "vite dev",
+    "build": "vite build",
     "deploy": "cf deploy",
-    "check": "cf workers types && vp check"
+    "check": "cf workers types"
   },
   "devDependencies": {
     "cf": "^1.3.0",
-    "typescript": "^7.0.2",
-    "vite-plus": "1.10.0",
-    "@cloudflare/vite-plugin": "^2.0.0"
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "vite": "^8.0.0"
   }
 }
