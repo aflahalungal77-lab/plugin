@@ -58,6 +58,8 @@ const ALLOWED_ACTIONS = new Set([
 ]);
 
 async function enqueue(env, deviceId, action, payload = {}) {
+  const device = await env.DB.prepare("SELECT id FROM devices WHERE id=?").bind(deviceId).first();
+  if (!device) return null;
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   await env.DB.prepare(
@@ -128,6 +130,7 @@ async function handle(request, env) {
     const device = await env.DB.prepare("SELECT id FROM devices WHERE id=?").bind(body.deviceId).first();
     if (!device) return error("Device not found", 404);
     const command = await enqueue(env, body.deviceId, body.action, body.payload || {});
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -189,6 +192,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string") return error("deviceId and path are required");
     const command = await enqueue(env, body.deviceId, "list_files", { path: body.path });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -196,6 +200,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string") return error("deviceId and path are required");
     const command = await enqueue(env, body.deviceId, "read_file", { path: body.path });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -203,20 +208,23 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.content !== "string") return error("deviceId, path and content are required");
     const command = await enqueue(env, body.deviceId, "edit_file", { path: body.path, content: body.content });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
   if (path === "/api/files/delete" && method === "DELETE") {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || body.confirm !== true) return error("deviceId, path and confirm:true are required");
-    const command = await enqueue(env, body.deviceId, "delete_file", { path: body.path });
+    const command = await enqueue(env, body.deviceId, "delete_file", { path: body.path, confirmed: true });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
   if (path === "/api/folders/delete" && method === "DELETE") {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || body.confirm !== true) return error("deviceId, path and confirm:true are required");
-    const command = await enqueue(env, body.deviceId, "delete_folder", { path: body.path });
+    const command = await enqueue(env, body.deviceId, "delete_folder", { path: body.path, confirmed: true });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -224,6 +232,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string") return error("deviceId and path are required");
     const command = await enqueue(env, body.deviceId, "create_folder", { path: body.path });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -231,6 +240,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.content !== "string") return error("deviceId, path and content are required");
     const command = await enqueue(env, body.deviceId, "create_file", { path: body.path, content: body.content });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -238,6 +248,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.newPath !== "string") return error("deviceId, path and newPath are required");
     const command = await enqueue(env, body.deviceId, "rename_file", { path: body.path, newPath: body.newPath });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -245,6 +256,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.newPath !== "string") return error("deviceId, path and newPath are required");
     const command = await enqueue(env, body.deviceId, "rename_folder", { path: body.path, newPath: body.newPath });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -252,6 +264,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.paths?.length !== "number" || typeof body.destination !== "string") return error("deviceId, paths and destination are required");
     const command = await enqueue(env, body.deviceId, "compress_zip", { paths: body.paths, destination: body.destination });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
@@ -259,6 +272,7 @@ async function handle(request, env) {
     const body = await bodyJson(request);
     if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.destination !== "string") return error("deviceId, path and destination are required");
     const command = await enqueue(env, body.deviceId, "extract_zip", { path: body.path, destination: body.destination });
+    if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
 
