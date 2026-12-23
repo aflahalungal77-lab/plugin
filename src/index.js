@@ -55,6 +55,10 @@ const ALLOWED_ACTIONS = new Set([
   "rename_folder",
   "compress_zip",
   "extract_zip",
+  "get_file_size",
+  "get_directory_size",
+  "move_file",
+  "move_folder",
 ]);
 
 async function enqueue(env, deviceId, action, payload = {}) {
@@ -260,9 +264,27 @@ async function handle(request, env) {
     return json({ success: true, command }, 202);
   }
 
+  if (path === "/api/files/size" && method === "POST") {
+    const body = await bodyJson(request);
+    if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || !["file", "directory"].includes(body.type)) return error("deviceId, path and type:file|directory are required");
+    const action = body.type === "file" ? "get_file_size" : "get_directory_size";
+    const command = await enqueue(env, body.deviceId, action, { path: body.path });
+    if (!command) return error("Device not found", 404);
+    return json({ success: true, command }, 202);
+  }
+
+  if (path === "/api/files/move" && method === "POST") {
+    const body = await bodyJson(request);
+    if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.newPath !== "string" || !["file", "directory"].includes(body.type)) return error("deviceId, path, newPath and type:file|directory are required");
+    const action = body.type === "file" ? "move_file" : "move_folder";
+    const command = await enqueue(env, body.deviceId, action, { path: body.path, newPath: body.newPath });
+    if (!command) return error("Device not found", 404);
+    return json({ success: true, command }, 202);
+  }
+
   if (path === "/api/archive/compress" && method === "POST") {
     const body = await bodyJson(request);
-    if (!body || !validDeviceId(body.deviceId) || typeof body.paths?.length !== "number" || typeof body.destination !== "string") return error("deviceId, paths and destination are required");
+    if (!body || !validDeviceId(body.deviceId) || !Array.isArray(body.paths) || body.paths.length === 0 || typeof body.destination !== "string") return error("deviceId, paths and destination are required");
     const command = await enqueue(env, body.deviceId, "compress_zip", { paths: body.paths, destination: body.destination });
     if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
