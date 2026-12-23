@@ -1,0 +1,196 @@
+"""Safe, cross-platform filesystem operations for the local agent."""
+from __future__ import annotations
+
+import os
+import shutil
+import zipfile
+from pathlib import Path, PurePosixPath
+from typing import Iterable
+
+MAX_READ_BYTES = 1_000_000
+MAX_LIST_ITEMS = 2_000
+MAX_ARCHIVE_FILES = 10_000
+CHUNK_SIZE = 1024 * 1024
+
+
+class FileOperationError(Exception):
+    """An expected filesystem operation error."""
+
+
+class SafeFileSystem:
+    def __init__(self, allowed_roots: Iterable[str | Path]):
+        roots = []
+        for root in allowed_roots:
+            path = Path(root).expanduser().resolve()
+            path.mkdir(parents=True, exist_ok=True)
+            roots.append(path)
+        if not roots:
+            raise ValueError("At least one allowed root is required")
+        self.roots = tuple(dict.fromkeys(roots))
+
+    def resolve(self, value: str | Path, *, must_exist: bool = False) -> Path:
+        if not isinstance(value, (str, Path)) or not str(value).strip():
+            raise FileOperationError("A non-empty path is required")
+        raw = Path(value).expanduser()
+        candidates = [raw] if raw.is_absolute() else [root / raw for root in self.roots]
+        for candidate in candidates:
+            try:
+                resolved = candidate.resolve(strict=must_exist)
+                for root in self.roots:
+                    if resolved == root or root in resolved.parents:
+                        return resolved
+            except (OSError, RuntimeError):
+                continue
+        raise FileOperationError("Path is outside the configured allowed folders")
+
+    def list_files(self, value: str) -> dict:
+        folder = self.resolve(value, must_exist=True)
+        if not folder.is_dir():
+            raise FileOperationError("Path is not a directory")
+        items = []
+        try:
+            with os.scandir(folder) as entries:
+                for index, entry in enumerate(entries):
+                    if index >= MAX_LIST_ITEMS:
+                        break
+                    try:
+                        path = Path(entry.path)
+                        if entry.is_symlink():
+                            kind = "symlink"
+                            size = None
+                        elif entry.is_dir(follow_symlinks=False):
+                            kind = "directory"
+                            size = None
+                        else:
+                            kind = "file"
+                            size = entry.stat(follow_symlinks=False).st_size
+                        items.append({"name": entry.name, "path": str(path), "type": kind, "size": size})
+                    except OSError:
+                        continue
+        except PermissionError as exc:
+            raise FileOperationError("Permission denied") from exc
+        return {"path": str(folder), "items": items, "truncated": len(items) >= MAX_LIST_ITEMS}
+
+    def read_file(self, value: str) -> dict:
+        path = self.resolve(value, must_exist=True)
+        if not path.is_file() or path.is_symlink():
+            raise FileOperationError("Path is not a regular file")
+        size = path.stat().st_size
+        if size > MAX_READ_BYTES:
+            raise FileOperationError(f"File is larger than {MAX_READ_BYTES} bytes")
+        try:
+            return {"path": str(path), "content": path.read_text(encoding="utf-8"), "size": size}
+        except UnicodeDecodeError as exc:
+            raise FileOperationError("File is not valid UTF-8 text") from exc
+
+    def create_file(self, value: str, content: str) -> dict:
+        path = self.resolve(value)
+        if path.exists():
+            raise FileOperationError("Target already exists; refusing to overwrite")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return {"path": str(path), "created": True, "size": path.stat().st_size}
+
+    def edit_file(self, value: str, content: str) -> dict:
+        path = self.resolve(value, must_exist=True)
+        if not path.is_file() or path.is_symlink():
+            raise FileOperationError("Path is not a regular file")
+        path.write_text(content, encoding="utf-8")
+        return {"path": str(path), "updated": True, "size": path.stat().st_size}
+
+    def create_folder(self, value: str) -> dict:
+        path = self.resolve(value)
+        path.mkdir(parents=True, exist_ok=True)
+        return {"path": str(path), "created": True}
+
+    def delete_file(self, value: str, confirmed: bool) -> dict:
+        if not confirmed:
+            raise FileOperationError("Deletion requires explicit confirmation")
+        path = self.resolve(value, must_exist=True)
+        if not path.is_file() or path.is_symlink():
+            raise FileOperationError("Path is not a regular file")
+        path.unlink()
+        return {"path": str(path), "deleted": True}
+
+    def delete_folder(self, value: str, confirmed: bool) -> dict:
+        if not confirmed:
+            raise FileOperationError("Folder deletion requires explicit confirmation")
+        path = self.resolve(value, must_exist=True)
+        if not path.is_dir() or path.is_symlink():
+            raise FileOperationError("Path is not a regular directory")
+        if path in self.roots:
+            raise FileOperationError("Cannot delete an allowed root folder")
+        shutil.rmtree(path)
+        return {"path": str(path), "deleted": True}
+
+    def rename(self, old_value: str, new_value: str, *, expected_dir: bool) -> dict:
+        source = self.resolve(old_value, must_exist=True)
+        target = self.resolve(new_value)
+        if source == target:
+            raise FileOperationError("Source and destination are the same")
+        if source.is_symlink() or (expected_dir and not source.is_dir()) or (not expected_dir and not source.is_file()):
+            raise FileOperationError("Source has an unexpected type")
+        if target.exists():
+            raise FileOperationError("Destination already exists; refusing to overwrite")
+        if expected_dir and source in target.parents:
+            raise FileOperationError("Cannot move a folder inside itself")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source.rename(target)
+        return {"oldPath": str(source), "newPath": str(target), "renamed": True}
+
+    def compress_zip(self, values: list[str], destination: str) -> dict:
+        if not isinstance(values, list) or not values:
+            raise FileOperationError("At least one source path is required")
+        sources = [self.resolve(value, must_exist=True) for value in values]
+        target = self.resolve(destination)
+        if target.exists():
+            raise FileOperationError("Archive destination already exists")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        count = 0
+        with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for source in sources:
+                paths = [source] if source.is_file() else source.rglob("*")
+                for item in paths:
+                    if item.is_symlink():
+                        continue
+                    if item.is_file():
+                        count += 1
+                        if count > MAX_ARCHIVE_FILES:
+                            raise FileOperationError("Archive contains too many files")
+                        archive.write(item, item.relative_to(source.parent).as_posix())
+        return {"archive": str(target), "files": count, "size": target.stat().st_size}
+
+    def extract_zip(self, archive_value: str, destination: str) -> dict:
+        archive_path = self.resolve(archive_value, must_exist=True)
+        target = self.resolve(destination)
+        if not archive_path.is_file() or not zipfile.is_zipfile(archive_path):
+            raise FileOperationError("Source is not a valid ZIP archive")
+        if target.exists() and any(target.iterdir()) if target.is_dir() else target.exists():
+            raise FileOperationError("Extraction destination must not already contain files")
+        target.mkdir(parents=True, exist_ok=True)
+        extracted = 0
+        with zipfile.ZipFile(archive_path) as archive:
+            members = archive.infolist()
+            if len(members) > MAX_ARCHIVE_FILES:
+                raise FileOperationError("Archive contains too many entries")
+            for member in members:
+                name = member.filename.replace("\\", "/")
+                pure = PurePosixPath(name)
+                if pure.is_absolute() or any(part in ("..", "") for part in pure.parts):
+                    raise FileOperationError("Unsafe path detected inside ZIP archive")
+                mode = (member.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    raise FileOperationError("ZIP symlinks are not allowed")
+                output = (target / Path(*pure.parts)).resolve()
+                if target.resolve() not in (output, *output.parents):
+                    raise FileOperationError("Archive entry escapes extraction destination")
+            for member in members:
+                output = target / Path(*PurePosixPath(member.filename.replace("\\", "/")).parts)
+                if member.is_dir():
+                    output.mkdir(parents=True, exist_ok=True)
+                    continue
+                output.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(member) as source, output.open("xb") as sink:
+                    shutil.copyfileobj(source, sink, CHUNK_SIZE)
+                extracted += 1
+        return {"archive": str(archive_path), "destination": str(target), "files": extracted}
