@@ -15,6 +15,24 @@ The Worker does **not** directly access the user's computer. A local agent must 
 - REST API with JSON
 - Local agent: Python (separate project/component)
 
+## Local Python agent
+
+The `agent/` directory contains the cross-platform local agent, adapted as a safer reimplementation of the MVP filesystem feature set in `athulweb/sample`. It uses only the Python standard library.
+
+**Connection model:** the Worker does not call `localhost` on the laptop. The local agent makes outbound HTTPS requests to the Worker, polls the D1 command queue, executes approved filesystem operations inside configured roots, and posts each result back.
+
+Start here: [agent/README.md](agent/README.md).
+
+Security defaults:
+- Only configured folders are accessible (Documents, Downloads, Desktop by default when present).
+- No arbitrary shell/code execution and no local inbound HTTP server.
+- Path traversal and ZIP traversal are rejected.
+- Reads are capped at 1 MB; archive entries are capped.
+- Deletes require explicit confirmation in the Worker request.
+- Create/rename/archive operations refuse to overwrite existing destinations.
+
+The Worker API key is currently the shared bearer credential for API access and the local agent. Keep it private and use a dedicated value for this installation. A future hardening step should replace the shared key with per-device credentials and add stale-command recovery.
+
 ## API authentication
 
 All endpoints except `GET /api/health` require:
