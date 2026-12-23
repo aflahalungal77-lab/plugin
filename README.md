@@ -54,14 +54,52 @@ File endpoints return a command ID with HTTP 202. Poll `GET /api/commands/:id` f
 
 ## Local development and deployment
 
-1. Create a D1 database named `universal-ai-file-manager-db` in your Cloudflare account.
-2. Configure the D1 binding named `DB` in `cloudflare.config.ts` (the configured database name must match).
-3. Apply `migrations/0001_initial.sql` to the local and remote D1 database using the Cloudflare CLI/database workflow.
-4. Set the Worker secret `API_KEY` to a long random value using the Cloudflare secret-management command.
-5. Run `npx cf dev` and test `GET /api/health`.
-6. Deploy with `npx cf deploy`.
+This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initialized with `cf init`.
 
-The exact D1 creation/migration commands depend on the Cloudflare account and CLI environment; do not deploy until the DB binding and migration are confirmed.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Sign in to Cloudflare:
+   ```bash
+   npx cf auth login
+   ```
+3. Create the production D1 database:
+   ```bash
+   npx cf d1 create --name universal-ai-file-manager-db
+   ```
+   Copy the database `uuid` returned by the command.
+4. Open `cloudflare.config.ts` and add that UUID to the D1 binding:
+   ```ts
+   DB: bindings.d1({
+     id: "PASTE_D1_DATABASE_UUID_HERE",
+     name: "universal-ai-file-manager-db",
+   }),
+   ```
+   Keep the binding name exactly `DB`, because the Worker code uses `env.DB`.
+5. Apply the schema to the remote D1 database:
+   ```bash
+   npx cf d1 query YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0001_initial.sql)"
+   ```
+6. Add the API key as a Cloudflare Worker secret. Run:
+   ```bash
+   npx cf workers secrets update API_KEY --worker universal-ai-file-manager
+   ```
+   Enter a long, random value when prompted. Save it securely for the future MCP client and local agent. Never put it in GitHub, source code, or chat.
+7. Build and deploy:
+   ```bash
+   npm run build
+   npm run deploy
+   ```
+8. Test the public health endpoint:
+   ```bash
+   curl https://universal-ai-file-manager.<YOUR_SUBDOMAIN>.workers.dev/api/health
+   ```
+   It should return JSON with `"status":"running"`.
+
+For local development, use `npx cf d1 raw YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0001_initial.sql)" --local`, then run `npm run dev`. Local secrets belong in the ignored `.dev.vars` file; do not commit it.
+
+Do not deploy until the D1 UUID is added to `cloudflare.config.ts`, the remote schema is applied, and `API_KEY` is configured. The Cloudflare account login and database UUID are account-specific, so they must be supplied from your own Cloudflare CLI session.
 
 ## Device registration example
 
