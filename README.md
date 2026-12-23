@@ -117,7 +117,7 @@ This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initial
    ```
    It should return JSON with `"status":"running"`.
 
-For local development, use `npx cf d1 raw YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0001_initial.sql)" --local`, then run `npm run dev`. Local secrets belong in the ignored `.dev.vars` file; do not commit it.
+For local development, apply the migrations to the local D1 database with `npx cf d1 migrations apply YOUR_D1_DATABASE_UUID --local`, then run `npm run dev`. Cloudflare `cf d1` commands target remote resources by default; `--local` is required for local migration state. Local secrets belong in the ignored `.dev.vars` file; do not commit it.
 
 Do not deploy until the D1 UUID is added to `cloudflare.config.ts`, the remote schema is applied, and `API_KEY` is configured. The Cloudflare account login and database UUID are account-specific, so they must be supplied from your own Cloudflare CLI session.
 
