@@ -7,7 +7,10 @@ export default defineConfig({
     compatibilityDate: "2026-12-17",
     entrypoint,
     env: {
-      DB: bindings.d1({ name: "universal-ai-file-manager-db" }),
+      DB: bindings.d1({
+        id: "ada09b65-f734-4ec8-940b-3b206adab239",
+        name: "universal-ai-file-manager-db",
+      }),
       API_KEY: bindings.secret(),
     },
     observability: {
