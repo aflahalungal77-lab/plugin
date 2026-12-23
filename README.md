@@ -17,7 +17,7 @@ The Worker does **not** directly access the user's computer. A local agent must 
 
 ## Local Python agent
 
-The `agent/` directory contains the cross-platform local agent, adapted as a safer reimplementation of the MVP filesystem feature set in `athulweb/sample`. It uses only the Python standard library.
+The `agent/` directory contains the cross-platform local agent, adapted as a safer reimplementation of the `athulweb/sample` MVP. It uses only the Python standard library. It supports list/read/create/edit/delete, create/delete folder, rename/move, file/directory size, and ZIP compress/extract. The original sample has a `compress-directory` route that calls a missing `compress_directory` function; this implementation provides ZIP archive compression instead.
 
 **Connection model:** the Worker does not call `localhost` on the laptop. The local agent makes outbound HTTPS requests to the Worker, polls the D1 command queue, executes approved filesystem operations inside configured roots, and posts each result back.
 
@@ -58,6 +58,8 @@ Keep the API key private. Never commit it to Git.
 | GET | `/api/commands/:id` | Read command status/result |
 | POST | `/api/files/list` | Queue directory listing |
 | POST | `/api/files/read` | Queue file read |
+| POST | `/api/files/size` | Queue file or directory size (`type: file` or `directory`) |
+| POST | `/api/files/move` | Queue file or directory move (`type: file` or `directory`) |
 | PUT | `/api/files/edit` | Queue file edit |
 | POST | `/api/files/create` | Queue file creation |
 | DELETE | `/api/files/delete` | Queue file deletion (requires `confirm:true`) |
@@ -95,9 +97,9 @@ This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initial
    }),
    ```
    Keep the binding name exactly `DB`, because the Worker code uses `env.DB`.
-5. Apply the schema to the remote D1 database:
+5. Apply both migrations to the remote D1 database in order (initial schema, then expanded move/size actions):
    ```bash
-   npx cf d1 query YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0001_initial.sql)"
+   npx cf d1 query YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0001_initial.sql)"\nnpx cf d1 query YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0002_move_and_size_operations.sql)"
    ```
 6. Add the API key as a Cloudflare Worker secret. Run:
    ```bash
@@ -143,4 +145,4 @@ curl -X POST "$BASE_URL/api/files/read" \
 - The local agent must enforce its own allowed-root directories and reject path traversal, symlinks escaping those roots, and unsafe archive extraction paths.
 - The local agent should require user confirmation for destructive actions and overwrites.
 - Use HTTPS only. Do not expose a local filesystem server directly to the public internet.
-- This repository provides the Worker API; it does not include the local Python agent or ChatGPT MCP client yet.
+- The local Python agent is included in `agent/`. A ChatGPT MCP server/client adapter is not included yet; the REST API can be integrated with one after the Worker and agent are deployed and verified.
