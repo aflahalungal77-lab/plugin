@@ -32,6 +32,6 @@ Only folders in `PLUGIN_ALLOWED_ROOTS` are accessible. Relative paths are resolv
 - Existing files are not overwritten by create/rename/archive operations.
 - File/folder deletion requires an explicit confirmation flag from the Worker request.
 - ZIP extraction rejects traversal paths and symlink entries.
-- The agent performs only the listed filesystem actions; it does not run shell commands or arbitrary code.
+- The agent performs only the listed filesystem actions; it does not run shell commands or arbitrary code.\n\n## Supported operations\n- List directory contents and read UTF-8 text files (1 MB maximum).\n- Create and edit files; create and delete folders.\n- Rename and move files/folders without overwriting destinations.\n- Get file and recursive directory sizes in bytes.\n- Compress selected files/folders to ZIP and safely extract ZIP archives.\n\nThe legacy MVP route `compress-directory` referenced a `compress_directory` function that was absent from its `files.py`; this agent exposes ZIP compression instead.
 
 Keep `.env` and the API key private. The Worker API key currently authenticates the agent and API callers; use a dedicated key for this agent deployment.
