@@ -97,19 +97,21 @@ This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initial
    }),
    ```
    Keep the binding name exactly `DB`, because the Worker code uses `env.DB`.
-5. Apply both migrations to the remote D1 database in order (initial schema, then expanded move/size actions):
+5. Apply the remote D1 migrations in numeric order. This creates the tables and records applied migrations:
    ```bash
-   npx cf d1 query YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0001_initial.sql)"\nnpx cf d1 query YOUR_D1_DATABASE_UUID --sql="$(cat migrations/0002_move_and_size_operations.sql)"
+   npx cf d1 migrations list ada09b65-f734-4ec8-940b-3b206adab239
+   npx cf d1 migrations apply ada09b65-f734-4ec8-940b-3b206adab239
    ```
-6. Add the API key as a Cloudflare Worker secret. Run:
+6. Create a strong API key locally and store it in the ignored root `.dev.vars` file:
    ```bash
-   npx cf workers secrets update API_KEY --worker universal-ai-file-manager
+   printf 'API_KEY=%s\\n' "$(openssl rand -hex 32)" > .dev.vars
+   chmod 600 .dev.vars
    ```
-   Enter a long, random value when prompted. Save it securely for the future MCP client and local agent. Never put it in GitHub, source code, or chat.
-7. Build and deploy:
+   Keep this value private. Use the same value in `agent/.env` as `PLUGIN_API_KEY`; do not paste it into chat or commit it.
+7. Build and deploy with the secret file:
    ```bash
    npm run build
-   npm run deploy
+   npx cf deploy --secrets-file .dev.vars
    ```
 8. Test the public health endpoint:
    ```bash
@@ -117,7 +119,7 @@ This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initial
    ```
    It should return JSON with `"status":"running"`.
 
-For local development, apply the migrations to the local D1 database with `npx cf d1 migrations apply YOUR_D1_DATABASE_UUID --local`, then run `npm run dev`. Cloudflare `cf d1` commands target remote resources by default; `--local` is required for local migration state. Local secrets belong in the ignored `.dev.vars` file; do not commit it.
+For local development, apply migrations to the local D1 database with `npx cf d1 migrations apply ada09b65-f734-4ec8-940b-3b206adab239 --local`, then run `npm run dev`. Cloudflare `cf d1` commands target remote resources by default; `--local` is required for local migration state. Local secrets belong in the ignored `.dev.vars` file; do not commit it.
 
 Do not deploy until the D1 UUID is added to `cloudflare.config.ts`, the remote schema is applied, and `API_KEY` is configured. The Cloudflare account login and database UUID are account-specific, so they must be supplied from your own Cloudflare CLI session.
 
