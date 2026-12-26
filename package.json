@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "deploy": "cf deploy",
-    "check": "cf workers types"
+    "deploy": "cf deploy --provision",
+    "check": "cf workers types",
+    "hash:owner-password": "node scripts/hash-owner-password.mjs"
   },
   "devDependencies": {
     "cf": "^1.3.0",
