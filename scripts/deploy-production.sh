@@ -18,7 +18,7 @@ if ! command -v openssl >/dev/null 2>&1; then
 fi
 
 echo "==> Installing locked project dependencies"
-npm ci
+npm install
 
 echo "==> Checking Cloudflare CLI authentication"
 npx cf auth whoami >/dev/null || {
