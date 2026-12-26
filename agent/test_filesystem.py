@@ -19,7 +19,9 @@ class SafeFileSystemTests(unittest.TestCase):
     def test_create_read_edit_and_list(self):
         self.fs.create_file("hello.txt", "hello")
         self.assertEqual(self.fs.read_file("hello.txt")["content"], "hello")
-        self.fs.edit_file("hello.txt", "updated")
+        with self.assertRaises(FileOperationError):
+            self.fs.edit_file("hello.txt", "updated")
+        self.fs.edit_file("hello.txt", "updated", confirmed=True)
         self.assertEqual(self.fs.read_file("hello.txt")["content"], "updated")
         self.assertEqual(self.fs.list_files(".")["items"][0]["name"], "hello.txt")
 
