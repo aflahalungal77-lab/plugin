@@ -25,6 +25,13 @@ class SafeFileSystemTests(unittest.TestCase):
         self.assertEqual(self.fs.read_file("hello.txt")["content"], "updated")
         self.assertEqual(self.fs.list_files(".")["items"][0]["name"], "hello.txt")
 
+    def test_file_write_size_limit(self):
+        with self.assertRaises(FileOperationError):
+            self.fs.create_file("too-large.txt", "x" * 1_000_001)
+        self.fs.create_file("small.txt", "ok")
+        with self.assertRaises(FileOperationError):
+            self.fs.edit_file("small.txt", "x" * 1_000_001, confirmed=True)
+
     def test_reject_outside_path(self):
         with self.assertRaises(FileOperationError):
             self.fs.resolve("../outside.txt")
