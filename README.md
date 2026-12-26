@@ -31,7 +31,7 @@ Security defaults:
 - Deletes require explicit confirmation in the Worker request.
 - Create/rename/archive operations refuse to overwrite existing destinations.
 
-The Worker API key is currently the shared bearer credential for API access and the local agent. Keep it private and use a dedicated value for this installation. A future hardening step should replace the shared key with per-device credentials and add stale-command recovery.
+The management REST API uses `API_KEY`; the local agent uses the separate `AGENT_API_KEY`. Keep both private and rotate them independently if exposed.
 
 ## API authentication
 
@@ -175,6 +175,6 @@ curl -X POST "$BASE_URL/api/files/read" \
 
 - The management REST API requires `API_KEY`; local-agent registration, heartbeat and polling require the separate `AGENT_API_KEY`.
 - The local agent must enforce its own allowed-root directories and reject path traversal, symlinks escaping those roots, and unsafe archive extraction paths.
-- The local agent should require user confirmation for destructive actions and overwrites.
+- The local agent enforces explicit confirmation for file overwrites and deletions.
 - Use HTTPS only. Do not expose a local filesystem server directly to the public internet.
 - The local Python agent is included in `agent/`; the authenticated MCP endpoint is `/mcp`.
