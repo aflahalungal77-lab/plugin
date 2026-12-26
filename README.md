@@ -72,6 +72,23 @@ Keep the API key private. Never commit it to Git.
 
 File endpoints return a command ID with HTTP 202. Poll `GET /api/commands/:id` for the final result.
 
+## MCP endpoint
+
+The Worker also exposes a stateless MCP Streamable HTTP endpoint at `/mcp`.
+
+- Authentication: `Authorization: Bearer YOUR_API_KEY` (the same Worker API key).
+- MCP tools: `list_devices`, `list_files`, `read_file`, `create_file`, `edit_file`, `delete_file`, `create_folder`, `delete_folder`, `rename_path`, `move_path`, `get_path_size`, `compress_zip`, `extract_zip`, and `get_command_status`.
+- File operations are queued; the local agent performs them. A tool returns a `commandId`; call `get_command_status` to check completion and retrieve the result.
+- Destructive tools require `confirm: true`; the local agent still checks the allowed-root boundary.
+
+Example MCP endpoint after deployment:
+
+```text
+https://YOUR_WORKER_SUBDOMAIN.workers.dev/mcp
+```
+
+**ChatGPT connection status:** this endpoint currently uses a static Bearer API key, not OAuth. It is suitable for MCP clients that support Bearer-token authentication, but it is not yet a complete ChatGPT custom-connector setup. ChatGPT's current custom MCP connection flow expects OAuth for authenticated servers and is limited by workspace plan/administrator availability. An OAuth authorization server and user-scoped authorization must be added before calling the ChatGPT integration production-ready. Do not make the MCP endpoint public to avoid this setup.
+
 ## Local development and deployment
 
 This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initialized with `cf init`.
