@@ -29,6 +29,18 @@ python3 agent.py
 
 Windows PowerShell: set the same `PLUGIN_*` environment variables in the current terminal, then run `py agent.py`.
 
+## Run as a background service on Ubuntu
+
+After editing `.env` and setting the approved folders, install the user-level systemd service:
+
+```bash
+bash install-linux.sh
+systemctl --user status universal-ai-file-manager
+journalctl --user -u universal-ai-file-manager -f
+```
+
+The service starts at user login, restarts after failures, and can be removed with `bash uninstall-linux.sh`. It does not enable login lingering or run as root.
+
 ## Allowed folders
 
 Only folders in `PLUGIN_ALLOWED_ROOTS` are accessible. Relative paths are resolved against those roots. The default is Documents, Downloads, and Desktop when present. Use a narrow list; do not grant the whole home directory or system folders.
