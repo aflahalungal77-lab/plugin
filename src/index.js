@@ -3,9 +3,6 @@ import { handleOAuthRequest } from "./oauth.js";
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
-  "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
-  "access-control-allow-headers": "Authorization,Content-Type",
 };
 
 function json(data, status = 200) {
@@ -79,7 +76,7 @@ async function handle(request, env) {
   const path = url.pathname;
   const method = request.method;
 
-  if (method === "OPTIONS") return new Response(null, { status: 204, headers: JSON_HEADERS });
+  if (method === "OPTIONS") return new Response(null, { status: 405, headers: { "cache-control": "no-store", "allow": "GET,POST,PUT,DELETE" } });
 
   if (path === "/" || path === "/api/health") {
     return json({
