@@ -18,11 +18,11 @@ function textResult(value) {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
 }
 
-async function queue(db, deviceId, action, payload, scopes) {
+async function queue(db, ownerId, deviceId, action, payload, scopes) {
   if (!DEVICE_ID.test(deviceId || "")) throw new Error("A valid deviceId is required.");
   if (!ACTIONS.has(action)) throw new Error("Unsupported file operation.");
   if (WRITE_ACTIONS.has(action) && !scopes.includes("mcp:write")) throw new Error("This operation requires the mcp:write permission. Re-authorize and grant file-management write access.");
-  const device = await db.prepare("SELECT id FROM devices WHERE id=?").bind(deviceId).first();
+  const device = await db.prepare("SELECT id FROM devices WHERE id=? AND owner_id=?").bind(deviceId, ownerId).first();
   if (!device) throw new Error("Device not found. Start the local agent first.");
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
@@ -34,9 +34,12 @@ async function queue(db, deviceId, action, payload, scopes) {
 }
 
 function createServer(db) {
-  const server = new McpServer({ name: "universal-ai-file-manager", version: "1.2.0" });
-  const scopes = getMcpAuthContext()?.props?.scope || [];
-  const queueCommand = (deviceId, action, payload) => queue(db, deviceId, action, payload, scopes);
+  const server = new McpServer({ name: "mosquitobuddy", version: "1.3.0" });
+  const authProps = getMcpAuthContext()?.props || {};
+  const ownerId = typeof authProps.userId === "string" ? authProps.userId : "";
+  const scopes = Array.isArray(authProps.scope) ? authProps.scope : [];
+  if (!ownerId) throw new Error("Authenticated account identity is missing.");
+  const queueCommand = (deviceId, action, payload) => queue(db, ownerId, deviceId, action, payload, scopes);
 
   server.registerTool("list_devices", {
     description: "List computers connected to Universal AI File Manager. Use the deviceId from this result for file tools.",
@@ -44,8 +47,8 @@ function createServer(db) {
     inputSchema: z.object({}),
   }, async () => {
     const result = await db.prepare(
-      "SELECT id, name, platform, status, last_seen AS lastSeen FROM devices ORDER BY last_seen DESC"
-    ).all();
+      "SELECT id, name, platform, status, last_seen AS lastSeen FROM devices WHERE owner_id=? ORDER BY last_seen DESC"
+    ).bind(ownerId).all();
     return textResult({ devices: result.results || [] });
   });
 
@@ -137,8 +140,8 @@ function createServer(db) {
     inputSchema: z.object({ commandId: z.string().uuid() }),
   }, async ({ commandId }) => {
     const item = await db.prepare(
-      "SELECT id, device_id AS deviceId, action, status, result_json, created_at AS createdAt, completed_at AS completedAt FROM commands WHERE id=?"
-    ).bind(commandId).first();
+      "SELECT c.id, c.device_id AS deviceId, c.action, c.status, c.result_json, c.created_at AS createdAt, c.completed_at AS completedAt FROM commands c INNER JOIN devices d ON d.id=c.device_id WHERE c.id=? AND d.owner_id=?"
+    ).bind(commandId, ownerId).first();
     if (!item) throw new Error("Command not found.");
     return textResult({
       commandId: item.id, deviceId: item.deviceId, action: item.action, status: item.status,

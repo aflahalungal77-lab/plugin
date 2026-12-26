@@ -1,6 +1,9 @@
-# Universal AI File Manager
+> [!WARNING]
+> **MosquitoBuddy is not approved for public or multi-user production use yet.** This branch is an engineering work-in-progress. The existing OAuth login is still single-owner, and the local agent still uses a deployment-wide agent key. Do not onboard other people, share credentials, or deploy this development branch to the live Worker/D1 database. The CI passing below validates the build and existing filesystem unit tests; it is not a tenant-isolation or penetration test.
 
-A JavaScript Cloudflare Worker REST API that securely queues file-management commands for an authenticated local Python agent.
+# MosquitoBuddy
+
+MosquitoBuddy is a Cloudflare Worker and local Python agent for managing files inside user-approved folders.
 
 ## Architecture
 
@@ -31,15 +34,16 @@ Security defaults:
 - Deletes require explicit confirmation in the Worker request.
 - Create/rename/archive operations refuse to overwrite existing destinations.
 
-The management REST API uses `API_KEY`; the local agent uses the separate `AGENT_API_KEY`. Keep both private and rotate them independently if exposed.
+The current prototype uses deployment-wide management and agent credentials. This is a single-owner development design, not an acceptable public multi-tenant credential model.
 
 ## API authentication
 
 Authentication is separated by surface:
 
-- Management REST endpoints use `API_KEY`.
-- Device registration, heartbeat, command polling and command responses use `AGENT_API_KEY`.
-- The `/mcp` endpoint uses OAuth 2.1 access tokens, not either API key.
+- Management REST endpoints currently use one deployment-wide `API_KEY`.
+- Device registration, heartbeat, command polling and command responses currently use one deployment-wide `AGENT_API_KEY`.
+- The `/mcp` endpoint uses OAuth 2.1, but its authorization identity is still the legacy single `owner` account.
+- These mechanisms must be replaced with distinct account identities and per-device enrollment credentials before public release.
 - `GET /api/health` is public and exposes no account data.
 
 Keep all credentials private. Never commit them to Git.
@@ -92,6 +96,10 @@ https://YOUR_WORKER_SUBDOMAIN.workers.dev/mcp
 The Worker origin is also the OAuth issuer. It publishes protected-resource and authorization-server metadata, supports Client ID Metadata Documents, and requires owner sign-in and consent before issuing access tokens.
 
 ## Local development and deployment
+
+**Do not follow the production deployment instructions below for the public-release branch.** They describe the existing single-owner prototype and point at the current production resources. Work on a separate staging Worker and D1 database until multi-user authentication, device enrollment, and cross-tenant tests are complete.
+
+
 
 This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initialized with `cf init`.
 
