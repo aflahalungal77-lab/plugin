@@ -74,20 +74,22 @@ File endpoints return a command ID with HTTP 202. Poll `GET /api/commands/:id` f
 
 ## MCP endpoint
 
-The Worker also exposes a stateless MCP Streamable HTTP endpoint at `/mcp`.
+The Worker exposes a stateless MCP Streamable HTTP endpoint at `/mcp`.
 
-- Authentication: `Authorization: Bearer YOUR_API_KEY` (the same Worker API key).
-- MCP tools: `list_devices`, `list_files`, `read_file`, `create_file`, `edit_file`, `delete_file`, `create_folder`, `delete_folder`, `rename_path`, `move_path`, `get_path_size`, `compress_zip`, `extract_zip`, and `get_command_status`.
-- File operations are queued; the local agent performs them. A tool returns a `commandId`; call `get_command_status` to check completion and retrieve the result.
-- Destructive tools require `confirm: true`; the local agent still checks the allowed-root boundary.
+- Authentication: OAuth 2.1 authorization-code flow with PKCE using Cloudflare Workers OAuth Provider.
+- Owner sign-in: PBKDF2-hashed password, short-lived signed HttpOnly session cookie, login rate limiting, and explicit client-consent screen.
+- Permissions: `mcp:read` and `mcp:write`. Each tool declares its required OAuth scope and the Worker enforces write access before queuing an operation.
+- Tools: `list_devices`, `list_files`, `read_file`, `create_file`, `edit_file`, `delete_file`, `create_folder`, `delete_folder`, `rename_path`, `move_path`, `get_path_size`, `compress_zip`, `extract_zip`, and `get_command_status`.
+- Operations return a `commandId`; the local agent executes the job and `get_command_status` returns its result.
+- File overwrites and deletions require explicit confirmation, enforced by both the Worker tool schema and local filesystem layer.
 
-Example MCP endpoint after deployment:
+Example endpoint:
 
 ```text
 https://YOUR_WORKER_SUBDOMAIN.workers.dev/mcp
 ```
 
-**ChatGPT connection status:** this endpoint currently uses a static Bearer API key, not OAuth. It is suitable for MCP clients that support Bearer-token authentication, but it is not yet a complete ChatGPT custom-connector setup. ChatGPT's current custom MCP connection flow expects OAuth for authenticated servers and is limited by workspace plan/administrator availability. An OAuth authorization server and user-scoped authorization must be added before calling the ChatGPT integration production-ready. Do not make the MCP endpoint public to avoid this setup.
+The Worker origin is also the OAuth issuer. It publishes protected-resource and authorization-server metadata, supports Client ID Metadata Documents, and requires owner sign-in and consent before issuing access tokens.
 
 ## Local development and deployment
 
@@ -119,16 +121,23 @@ This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initial
    npx cf d1 migrations list ada09b65-f734-4ec8-940b-3b206adab239
    npx cf d1 migrations apply ada09b65-f734-4ec8-940b-3b206adab239
    ```
-6. Create a strong API key locally and store it in the ignored root `.dev.vars` file:
+6. Generate three independent random secrets and a PBKDF2 owner-password hash. Use a password of at least 14 characters:
    ```bash
    printf 'API_KEY=%s\\n' "$(openssl rand -hex 32)" > .dev.vars
    chmod 600 .dev.vars
    ```
    Keep this value private. Use the same value in `agent/.env` as `PLUGIN_API_KEY`; do not paste it into chat or commit it.
-7. Build and deploy with the secret file:
+7. Set the Worker secrets interactively (the CLI masks the values):
+   ```bash
+   npx cf workers secrets update API_KEY --worker universal-ai-file-manager
+   npx cf workers secrets update AGENT_API_KEY --worker universal-ai-file-manager
+   npx cf workers secrets update OWNER_PASSWORD_HASH --worker universal-ai-file-manager
+   npx cf workers secrets update SESSION_SECRET --worker universal-ai-file-manager
+   ```
+   Enter the generated values when prompted. Deploy and let `cf` provision the OAuth KV binding:
    ```bash
    npm run build
-   npx cf deploy --secrets-file .dev.vars
+   npx cf deploy --provision
    ```
 8. Test the public health endpoint:
    ```bash
