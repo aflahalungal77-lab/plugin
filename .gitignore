@@ -9,3 +9,4 @@ coverage/
 .DS_Store
 
 agent/.agent-key
+.production-secrets.*
