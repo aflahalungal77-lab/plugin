@@ -36,7 +36,7 @@ async function queue(db, deviceId, action, payload, scopes) {
 function createServer(db) {
   const server = new McpServer({ name: "universal-ai-file-manager", version: "1.2.0" });
   const scopes = getMcpAuthContext()?.props?.scope || [];
-  const queueCommand = (deviceId, action, payload) => queueCommand(deviceId, action, payload, scopes);
+  const queueCommand = (deviceId, action, payload) => queue(db, deviceId, action, payload, scopes);
 
   server.registerTool("list_devices", {
     description: "List computers connected to Universal AI File Manager. Use the deviceId from this result for file tools.",
