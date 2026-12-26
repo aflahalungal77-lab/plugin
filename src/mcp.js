@@ -64,7 +64,7 @@ function createServer(db) {
   server.registerTool("create_file", {
     description: "Create a new text file. Existing files are never overwritten.",
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["mcp:write"] }] },
-    inputSchema: z.object({ deviceId: z.string(), path: z.string(), content: z.string() }),
+    inputSchema: z.object({ deviceId: z.string(), path: z.string(), content: z.string().max(1_000_000) }),
   }, async ({ deviceId, path, content }) => textResult(await queueCommand(deviceId, "create_file", { path, content })));
 
   server.registerTool("edit_file", {
