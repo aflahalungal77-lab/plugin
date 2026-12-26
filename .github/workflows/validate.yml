@@ -21,6 +21,8 @@ jobs:
       - name: Build Cloudflare Worker
         run: npm run build
       - name: Check Worker JavaScript syntax
-        run: node --check src/index.js
+        run: node --check src/index.js && node --check src/oauth.js && node --check src/mcp.js
+      - name: Check Linux installer shell syntax
+        run: bash -n agent/install-linux.sh && bash -n agent/uninstall-linux.sh
       - name: Run local agent filesystem tests
         run: python -m unittest discover -s agent -p "test_*.py" -v
