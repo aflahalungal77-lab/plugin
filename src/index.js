@@ -211,8 +211,8 @@ async function handle(request, env) {
 
   if (path === "/api/files/edit" && method === "PUT") {
     const body = await bodyJson(request);
-    if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.content !== "string") return error("deviceId, path and content are required");
-    const command = await enqueue(env, body.deviceId, "edit_file", { path: body.path, content: body.content });
+    if (!body || !validDeviceId(body.deviceId) || typeof body.path !== "string" || typeof body.content !== "string" || body.confirm !== true) return error("deviceId, path, content and confirm:true are required");
+    const command = await enqueue(env, body.deviceId, "edit_file", { path: body.path, content: body.content, confirmed: true });
     if (!command) return error("Device not found", 404);
     return json({ success: true, command }, 202);
   }
