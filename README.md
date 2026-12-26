@@ -121,20 +121,24 @@ This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initial
    npx cf d1 migrations list ada09b65-f734-4ec8-940b-3b206adab239
    npx cf d1 migrations apply ada09b65-f734-4ec8-940b-3b206adab239
    ```
-6. Generate three independent random secrets and a PBKDF2 owner-password hash. Use a password of at least 14 characters:
+6. Generate separate secrets and a PBKDF2 owner-password hash. Use an owner password of at least 14 characters:
    ```bash
-   printf 'API_KEY=%s\\n' "$(openssl rand -hex 32)" > .dev.vars
-   chmod 600 .dev.vars
+   API_KEY="$(openssl rand -hex 32)"
+   AGENT_API_KEY="$(openssl rand -hex 32)"
+   SESSION_SECRET="$(openssl rand -hex 32)"
+   read -s -p "Owner password: " OWNER_PASSWORD; echo
+   OWNER_PASSWORD_HASH="$(printf '%s' "$OWNER_PASSWORD" | node scripts/hash-owner-password.mjs)"
+   unset OWNER_PASSWORD
    ```
-   Keep this value private. Use the same value in `agent/.env` as `PLUGIN_API_KEY`; do not paste it into chat or commit it.
-7. Set the Worker secrets interactively (the CLI masks the values):
+7. Upload the secrets to the Worker without putting them in Git:
    ```bash
-   npx cf workers secrets update API_KEY --worker universal-ai-file-manager
-   npx cf workers secrets update AGENT_API_KEY --worker universal-ai-file-manager
-   npx cf workers secrets update OWNER_PASSWORD_HASH --worker universal-ai-file-manager
-   npx cf workers secrets update SESSION_SECRET --worker universal-ai-file-manager
+   printf '%s' "$API_KEY" | npx cf workers secrets update API_KEY --worker universal-ai-file-manager --type secret_text
+   printf '%s' "$AGENT_API_KEY" | npx cf workers secrets update AGENT_API_KEY --worker universal-ai-file-manager --type secret_text
+   printf '%s' "$OWNER_PASSWORD_HASH" | npx cf workers secrets update OWNER_PASSWORD_HASH --worker universal-ai-file-manager --type secret_text
+   printf '%s' "$SESSION_SECRET" | npx cf workers secrets update SESSION_SECRET --worker universal-ai-file-manager --type secret_text
+   unset API_KEY AGENT_API_KEY OWNER_PASSWORD_HASH SESSION_SECRET
    ```
-   Enter the generated values when prompted. Deploy and let `cf` provision the OAuth KV binding:
+   Deploy and let `cf` provision the OAuth KV binding:
    ```bash
    npm run build
    npx cf deploy --provision
@@ -147,7 +151,7 @@ This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initial
 
 For local development, apply migrations to the local D1 database with `npx cf d1 migrations apply ada09b65-f734-4ec8-940b-3b206adab239 --local`, then run `npm run dev`. Cloudflare `cf d1` commands target remote resources by default; `--local` is required for local migration state. Local secrets belong in the ignored `.dev.vars` file; do not commit it.
 
-Do not deploy until the D1 UUID is added to `cloudflare.config.ts`, the remote schema is applied, and `API_KEY` is configured. The Cloudflare account login and database UUID are account-specific, so they must be supplied from your own Cloudflare CLI session.
+Do not deploy until the D1 UUID is correct, the remote schema is applied, and all four Worker secrets are configured. The Cloudflare account login and database UUID are account-specific, so they must be supplied from your own Cloudflare CLI session.
 
 ## Device registration example
 
@@ -169,8 +173,8 @@ curl -X POST "$BASE_URL/api/files/read" \
 
 ## Security notes
 
-- The API key is required for all device and file-management routes.
+- The management REST API requires `API_KEY`; local-agent registration, heartbeat and polling require the separate `AGENT_API_KEY`.
 - The local agent must enforce its own allowed-root directories and reject path traversal, symlinks escaping those roots, and unsafe archive extraction paths.
 - The local agent should require user confirmation for destructive actions and overwrites.
 - Use HTTPS only. Do not expose a local filesystem server directly to the public internet.
-- The local Python agent is included in `agent/`. A ChatGPT MCP server/client adapter is not included yet; the REST API can be integrated with one after the Worker and agent are deployed and verified.
+- The local Python agent is included in `agent/`; the authenticated MCP endpoint is `/mcp`.
