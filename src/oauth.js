@@ -159,7 +159,8 @@ function redirectResponse(location, cookie) {
   return new Response(null, { status: 302, headers });
 }
 
-async function authorize(request, env, oauth) {
+async function authorize(request, env, authorizationServer) {
+  const oauth = authorizationServer.getOAuthApi(env);
   const url = new URL(request.url);
   const origin = url.origin;
   if (request.method === "POST") {
