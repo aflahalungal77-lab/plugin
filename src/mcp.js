@@ -57,9 +57,9 @@ function createServer(db) {
   }, async ({ deviceId, path, content }) => textResult(await queue(db, deviceId, "create_file", { path, content })));
 
   server.registerTool("edit_file", {
-    description: "Replace the text content of an existing file. This changes the file immediately when the local agent processes it.",
-    inputSchema: z.object({ deviceId: z.string(), path: z.string(), content: z.string() }),
-  }, async ({ deviceId, path, content }) => textResult(await queue(db, deviceId, "edit_file", { path, content })));
+    description: "Replace the text content of an existing file. This is destructive: ask the user first and require confirm=true before calling.",
+    inputSchema: z.object({ deviceId: z.string(), path: z.string(), content: z.string(), confirm: z.literal(true) }),
+  }, async ({ deviceId, path, content, confirm }) => textResult(await queue(db, deviceId, "edit_file", { path, content, confirmed: confirm })));
 
   server.registerTool("delete_file", {
     description: "Delete a file from an approved folder. Requires confirm=true; ask the user before calling.",
