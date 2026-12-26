@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-26  
 Audited ref: `mosquitobuddy-public-multitenant`  
-Status: **Not approved for public release.** This is a source review, not a penetration test.
+Status: **Not approved for public release.** This is a source review, not a penetration test. The current branch now includes a first tenant-scoping foundation; the remaining authentication and agent credential blockers are still release-blocking.
 
 ## Executive summary
 
@@ -49,6 +49,14 @@ The `API_KEY` protects management and file-command REST routes. It is suitable o
 - Destructive operations have confirmation checks in the tool/agent flow.
 
 These are useful foundations, but they do not compensate for missing tenant isolation.
+
+## Changes made on the development branch after this audit
+
+- Added `migrations/0003_device_tenant_ownership.sql`, which assigns existing devices to the legacy `owner` subject and adds an owner lookup index. This migration is for isolated staging only; do not apply it to the live database yet.
+- Updated MCP device listing, device command enqueue, and command status retrieval to filter through the authenticated OAuth `userId` and device `owner_id`.
+- Removed wildcard CORS headers and stopped answering unauthenticated browser preflight requests on the private REST API.
+
+These changes are a foundation, not a completed multi-user release: the current OAuth login still hardcodes the `owner` subject, and local agents still share one deployment-wide API key. Do not onboard another account or deploy this branch to production yet.
 
 ## Required engineering work before public beta
 
