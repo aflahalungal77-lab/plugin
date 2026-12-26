@@ -4,7 +4,6 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-WORKER_NAME="universal-ai-file-manager"
 CONFIG_FILE="$ROOT_DIR/cloudflare.config.ts"
 HASH_SCRIPT="$ROOT_DIR/scripts/hash-owner-password.mjs"
 AGENT_ENV="$ROOT_DIR/agent/.env"
@@ -19,7 +18,7 @@ if ! command -v openssl >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "==> Installing locked project dependencies"
+echo "==> Installing project dependencies"
 npm install
 
 echo "==> Checking Cloudflare CLI authentication"
@@ -77,8 +76,29 @@ echo
 echo "==> Deployment command completed."
 read -rp "Paste the Worker base URL shown by Cloudflare (https://...workers.dev): " BASE_URL
 BASE_URL="${BASE_URL%/}"
-if [[ "$BASE_URL" != https://* ]]; then
-  echo "Skipping health check: a valid HTTPS URL was not provided." >&2
+DEVICE_ID="$(hostname | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9._-' '-')-$(openssl rand -hex 3)"
+DEVICE_NAME="$(hostname)"
+
+if [[ "$BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ && "$BASE_URL" != *YOUR_WORKER* ]]; then
+  cat > "$AGENT_ENV" <<EOF
+PLUGIN_API_URL="$BASE_URL"
+PLUGIN_AGENT_API_KEY="$AGENT_API_KEY"
+PLUGIN_DEVICE_ID="$DEVICE_ID"
+PLUGIN_DEVICE_NAME="$DEVICE_NAME"
+PLUGIN_ALLOWED_ROOTS="$HOME/Documents:$HOME/Downloads:$HOME/Desktop"
+PLUGIN_POLL_SECONDS="3"
+EOF
+  chmod 600 "$AGENT_ENV"
+  echo "Created agent/.env with the device credential and approved default folders."
+  echo "==> Checking public health endpoint"
+  curl --fail --silent --show-error "$BASE_URL/api/health"
+  echo
+  echo "Next: cd agent && bash install-linux.sh"
+else
+  printf '%s' "$AGENT_API_KEY" > "$AGENT_KEY_FILE"
+  chmod 600 "$AGENT_KEY_FILE"
+  echo "Worker URL was not valid. Agent key saved privately in agent/.agent-key."
+  echo "Set PLUGIN_API_URL in agent/.env before installing the local agent."
   exit 2
 fi
 
