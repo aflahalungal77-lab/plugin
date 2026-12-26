@@ -1,4 +1,4 @@
-import { createMcpHandlerForEnv } from "./mcp.js";
+import { handleOAuthRequest } from "./oauth.js";
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -21,9 +21,9 @@ function bearer(request) {
   return value.startsWith("Bearer ") ? value.slice(7) : "";
 }
 
-async function authorized(request, env) {
+async function authorized(request, env, secretName = "API_KEY") {
   const supplied = bearer(request);
-  const expected = env.API_KEY || "";
+  const expected = env[secretName] || "";
   if (!supplied || !expected) return false;
   const a = new TextEncoder().encode(supplied);
   const b = new TextEncoder().encode(expected);
@@ -92,7 +92,9 @@ async function handle(request, env) {
     });
   }
 
-  if (!await authorized(request, env)) return error("Unauthorized", 401);
+  const agentOnly = new Set(["/api/devices/register", "/api/devices/heartbeat", "/api/agent/commands", "/api/agent/response"]);
+  const credentialName = agentOnly.has(path) ? "AGENT_API_KEY" : "API_KEY";
+  if (!await authorized(request, env, credentialName)) return error("Unauthorized", 401);
   if (!env.DB) return error("Database binding DB is not configured", 503);
 
   if (path === "/api/devices/register" && method === "POST") {
@@ -305,12 +307,8 @@ async function handle(request, env) {
 export default {
   async fetch(request, env, ctx) {
     try {
-      const url = new URL(request.url);
-      if (url.pathname === "/mcp") {
-        if (!await authorized(request, env)) return error("Unauthorized", 401);
-        if (!env.DB) return error("Database binding DB is not configured", 503);
-        return await createMcpHandlerForEnv(env)(request, env, ctx);
-      }
+      const oauthResponse = await handleOAuthRequest(request, env, ctx);
+      if (oauthResponse) return oauthResponse;
       return await handle(request, env, ctx);
     } catch (err) {
       console.error("Request error:", err);
