@@ -157,7 +157,7 @@ Do not deploy until the D1 UUID is correct, the remote schema is applied, and al
 
 ```bash
 curl -X POST "$BASE_URL/api/devices/register" \
-  -H "Authorization: Bearer $API_KEY" \
+  -H "Authorization: Bearer $AGENT_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"id":"ubuntu-laptop-01","name":"Aflah Laptop","platform":"linux"}'
 ```
