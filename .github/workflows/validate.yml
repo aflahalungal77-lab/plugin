@@ -23,6 +23,6 @@ jobs:
       - name: Check Worker JavaScript syntax
         run: node --check src/index.js && node --check src/oauth.js && node --check src/mcp.js
       - name: Check Linux installer shell syntax
-        run: bash -n agent/install-linux.sh && bash -n agent/uninstall-linux.sh
+        run: bash -n agent/install-linux.sh && bash -n agent/uninstall-linux.sh && bash -n scripts/deploy-production.sh
       - name: Run local agent filesystem tests
         run: python -m unittest discover -s agent -p "test_*.py" -v
