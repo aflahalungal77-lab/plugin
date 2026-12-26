@@ -101,7 +101,9 @@ class SafeFileSystem:
             raise FileOperationError("Target already exists; refusing to overwrite") from exc
         return {"path": str(path), "created": True, "size": path.stat().st_size}
 
-    def edit_file(self, value: str, content: str) -> dict:
+    def edit_file(self, value: str, content: str, confirmed: bool = False) -> dict:
+        if not confirmed:
+            raise FileOperationError("File overwrite requires explicit confirmation")
         path = self.resolve(value, must_exist=True)
         if not path.is_file() or path.is_symlink():
             raise FileOperationError("Path is not a regular file")
