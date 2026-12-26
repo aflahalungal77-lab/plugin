@@ -41,6 +41,7 @@ class WorkerClient:
                 "Authorization": f"Bearer {API_KEY}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                "User-Agent": "UniversalAIFileManager-Agent/1.0 (+https://github.com/aflahalungal77-lab/plugin)",
             },
         )
         try:
