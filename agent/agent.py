@@ -62,7 +62,7 @@ def execute(fs: SafeFileSystem, action: str, payload: dict) -> dict:
     if action == "create_file":
         return fs.create_file(payload["path"], payload["content"])
     if action == "edit_file":
-        return fs.edit_file(payload["path"], payload["content"])
+        return fs.edit_file(payload["path"], payload["content"], payload.get("confirmed") is True)
     if action == "create_folder":
         return fs.create_folder(payload["path"])
     if action == "delete_file":
