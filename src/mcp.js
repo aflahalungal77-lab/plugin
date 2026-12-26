@@ -95,40 +95,40 @@ function createServer(db) {
     description: "Rename a file or folder without overwriting an existing destination.",
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["mcp:write"] }] },
     inputSchema: z.object({ deviceId: z.string(), path: z.string(), newPath: z.string(), type: z.enum(["file", "folder"]) }),
-  }, async ({ deviceId, path, newPath, type }) => textResult(await queue(
-    db, deviceId, type === "file" ? "rename_file" : "rename_folder", { path, newPath }
+  }, async ({ deviceId, path, newPath, type }) => textResult(await queueCommand(
+    deviceId, type === "file" ? "rename_file" : "rename_folder", { path, newPath }
   )));
 
   server.registerTool("move_path", {
     description: "Move a file or folder to another location inside the configured approved folders. Existing destinations are not overwritten.",
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["mcp:write"] }] },
     inputSchema: z.object({ deviceId: z.string(), path: z.string(), newPath: z.string(), type: z.enum(["file", "folder"]) }),
-  }, async ({ deviceId, path, newPath, type }) => textResult(await queue(
-    db, deviceId, type === "file" ? "move_file" : "move_folder", { path, newPath }
+  }, async ({ deviceId, path, newPath, type }) => textResult(await queueCommand(
+    deviceId, type === "file" ? "move_file" : "move_folder", { path, newPath }
   )));
 
   server.registerTool("get_path_size", {
     description: "Get the size in bytes of a file or a directory.",
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["mcp:read"] }] },
     inputSchema: z.object({ deviceId: z.string(), path: z.string(), type: z.enum(["file", "directory"]) }),
-  }, async ({ deviceId, path, type }) => textResult(await queue(
-    db, deviceId, type === "file" ? "get_file_size" : "get_directory_size", { path }
+  }, async ({ deviceId, path, type }) => textResult(await queueCommand(
+    deviceId, type === "file" ? "get_file_size" : "get_directory_size", { path }
   )));
 
   server.registerTool("compress_zip", {
     description: "Compress one or more files/folders into a ZIP archive inside an approved folder.",
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["mcp:write"] }] },
     inputSchema: z.object({ deviceId: z.string(), paths: z.array(z.string()).min(1).max(100), destination: z.string() }),
-  }, async ({ deviceId, paths, destination }) => textResult(await queue(
-    db, deviceId, "compress_zip", { paths, destination }
+  }, async ({ deviceId, paths, destination }) => textResult(await queueCommand(
+    deviceId, "compress_zip", { paths, destination }
   )));
 
   server.registerTool("extract_zip", {
     description: "Safely extract a ZIP archive into an approved folder. ZIP traversal and symlink entries are rejected.",
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["mcp:write"] }] },
     inputSchema: z.object({ deviceId: z.string(), path: z.string(), destination: z.string() }),
-  }, async ({ deviceId, path, destination }) => textResult(await queue(
-    db, deviceId, "extract_zip", { path, destination }
+  }, async ({ deviceId, path, destination }) => textResult(await queueCommand(
+    deviceId, "extract_zip", { path, destination }
   )));
 
   server.registerTool("get_command_status", {
