@@ -70,7 +70,7 @@ function createServer(db) {
   server.registerTool("edit_file", {
     description: "Replace the text content of an existing file. This is destructive: ask the user first and require confirm=true before calling.",
     _meta: { securitySchemes: [{ type: "oauth2", scopes: ["mcp:write"] }] },
-    inputSchema: z.object({ deviceId: z.string(), path: z.string(), content: z.string(), confirm: z.literal(true) }),
+    inputSchema: z.object({ deviceId: z.string(), path: z.string(), content: z.string().max(1_000_000), confirm: z.literal(true) }),
   }, async ({ deviceId, path, content, confirm }) => textResult(await queueCommand(deviceId, "edit_file", { path, content, confirmed: confirm })));
 
   server.registerTool("delete_file", {
