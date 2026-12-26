@@ -35,14 +35,14 @@ The management REST API uses `API_KEY`; the local agent uses the separate `AGENT
 
 ## API authentication
 
-All endpoints except `GET /api/health` require:
+Authentication is separated by surface:
 
-```http
-Authorization: Bearer YOUR_API_KEY
-Content-Type: application/json
-```
+- Management REST endpoints use `API_KEY`.
+- Device registration, heartbeat, command polling and command responses use `AGENT_API_KEY`.
+- The `/mcp` endpoint uses OAuth 2.1 access tokens, not either API key.
+- `GET /api/health` is public and exposes no account data.
 
-Keep the API key private. Never commit it to Git.
+Keep all credentials private. Never commit them to Git.
 
 ## Endpoints
 
@@ -94,6 +94,29 @@ The Worker origin is also the OAuth issuer. It publishes protected-resource and 
 ## Local development and deployment
 
 This repository uses Cloudflare's `cf` CLI (not Wrangler) because it was initialized with `cf init`.
+
+### Guided production deployment (Ubuntu)
+
+1. From the repository root, install dependencies and authenticate with your Cloudflare account:
+   ```bash
+   npm install
+   npx cf auth login
+   npx cf auth whoami
+   ```
+2. Run the deployment helper:
+   ```bash
+   bash scripts/deploy-production.sh
+   ```
+   It checks the configured D1 UUID, applies pending remote migrations, generates independent random secrets, asks for an owner password, uploads secrets as part of the deployment, and deploys with `--provision` so the OAuth KV binding can be created if missing. It then asks for the deployed Worker base URL, runs the public health check, and writes a private `agent/.env` for this laptop with Documents, Downloads and Desktop as the default allowed roots.
+3. Install and start the local agent:
+   ```bash
+   cd agent
+   bash install-linux.sh
+   ```
+   Check it with `systemctl --user status universal-ai-file-manager`.
+
+The deployment helper does not print or commit generated secrets. It refuses to overwrite an existing `agent/.env` or `agent/.agent-key`; back up or remove an old agent credential file deliberately before rotating credentials. Never paste secrets into chat or GitHub issues.
+
 
 1. Install dependencies:
    ```bash
