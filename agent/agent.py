@@ -14,7 +14,7 @@ from pathlib import Path
 from filesystem import FileOperationError, SafeFileSystem
 
 API_URL = os.environ.get("PLUGIN_API_URL", "").rstrip("/")
-API_KEY = os.environ.get("PLUGIN_API_KEY", "")
+API_KEY = os.environ.get("PLUGIN_AGENT_API_KEY", "")
 DEVICE_ID = os.environ.get("PLUGIN_DEVICE_ID", socket.gethostname().lower().replace(" ", "-") + "-" + uuid.getnode().to_bytes(6, "big").hex()[-6:])
 DEVICE_NAME = os.environ.get("PLUGIN_DEVICE_NAME", socket.gethostname())
 POLL_SECONDS = max(1, int(os.environ.get("PLUGIN_POLL_SECONDS", "3")))
@@ -92,7 +92,7 @@ def main():
     if not API_URL.startswith("https://"):
         raise SystemExit("PLUGIN_API_URL must be an HTTPS Worker URL")
     if not API_KEY:
-        raise SystemExit("Set PLUGIN_API_KEY before starting the agent")
+        raise SystemExit("Set PLUGIN_AGENT_API_KEY before starting the agent")
     fs = SafeFileSystem(configured_roots())
     client = WorkerClient()
     client.request("POST", "/api/devices/register", {
