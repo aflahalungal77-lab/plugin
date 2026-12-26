@@ -55,6 +55,7 @@ These are useful foundations, but they do not compensate for missing tenant isol
 - Added `migrations/0003_device_tenant_ownership.sql`, which assigns existing devices to the legacy `owner` subject and adds an owner lookup index. This migration is for isolated staging only; do not apply it to the live database yet.
 - Updated MCP device listing, device command enqueue, and command status retrieval to filter through the authenticated OAuth `userId` and device `owner_id`.
 - Removed wildcard CORS headers and stopped answering unauthenticated browser preflight requests on the private REST API.
+- Updated the repository README to prominently mark the product as a single-owner development prototype, explain the shared-key/OAuth limitations, and warn against using its legacy production deployment instructions for public release.
 
 These changes are a foundation, not a completed multi-user release: the current OAuth login still hardcodes the `owner` subject, and local agents still share one deployment-wide API key. Do not onboard another account or deploy this branch to production yet.
 
