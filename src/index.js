@@ -1,3 +1,5 @@
+import { createMcpHandlerForEnv } from "./mcp.js";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
@@ -303,9 +305,15 @@ async function handle(request, env) {
 export default {
   async fetch(request, env, ctx) {
     try {
+      const url = new URL(request.url);
+      if (url.pathname === "/mcp") {
+        if (!await authorized(request, env)) return error("Unauthorized", 401);
+        if (!env.DB) return error("Database binding DB is not configured", 503);
+        return await createMcpHandlerForEnv(env)(request, env, ctx);
+      }
       return await handle(request, env, ctx);
     } catch (err) {
-      console.error("API error:", err);
+      console.error("Request error:", err);
       return error("Internal server error", 500);
     }
   },
