@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import Iterable
 
 MAX_READ_BYTES = 1_000_000
+MAX_WRITE_BYTES = 1_000_000
 MAX_LIST_ITEMS = 2_000
 MAX_ARCHIVE_FILES = 10_000
 CHUNK_SIZE = 1024 * 1024
@@ -90,6 +91,8 @@ class SafeFileSystem:
             raise FileOperationError("File is not valid UTF-8 text") from exc
 
     def create_file(self, value: str, content: str) -> dict:
+        if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_WRITE_BYTES:
+            raise FileOperationError(f"File content must be text no larger than {MAX_WRITE_BYTES} bytes")
         path = self.resolve(value)
         if path.exists():
             raise FileOperationError("Target already exists; refusing to overwrite")
@@ -104,6 +107,8 @@ class SafeFileSystem:
     def edit_file(self, value: str, content: str, confirmed: bool = False) -> dict:
         if not confirmed:
             raise FileOperationError("File overwrite requires explicit confirmation")
+        if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_WRITE_BYTES:
+            raise FileOperationError(f"File content must be text no larger than {MAX_WRITE_BYTES} bytes")
         path = self.resolve(value, must_exist=True)
         if not path.is_file() or path.is_symlink():
             raise FileOperationError("Path is not a regular file")
